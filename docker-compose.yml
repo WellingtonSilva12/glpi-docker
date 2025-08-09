@@ -1,0 +1,32 @@
+services:
+  glpi:
+    image: diouxx/glpi
+    container_name: glpi
+    ports:
+      - "80:80"
+    volumes:
+      - glpi_data:/var/www/html
+      - glpi_plugins:/var/www/html/plugins
+    environment:
+      - TZ=America/Sao_Paulo
+    restart: unless-stopped
+    depends_on:
+      - mariadb
+
+  mariadb:
+    image: mariadb:10.6
+    container_name: mariadb
+    command: --transaction-isolation=READ-COMMITTED --binlog-format=ROW --innodb-file-per-table=1 --skip-innodb-read-only-compressed
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    environment:
+      - MYSQL_ROOT_PASSWORD=glpi
+      - MYSQL_PASSWORD=glpi
+      - MYSQL_DATABASE=glpidb
+      - MYSQL_USER=glpiuser
+    restart: unless-stopped
+
+volumes:
+  glpi_data:
+  glpi_plugins:
+  mariadb_data:
