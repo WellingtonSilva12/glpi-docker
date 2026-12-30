@@ -1,95 +1,65 @@
-# ❇️ GLPI com Docker e Vagrant
+# GLPI com Docker e Vagrant — ambiente de ITSM reproduzível
 
-Este repositório contém a configuração completa para criar um ambiente de desenvolvimento **GLPI** de forma automatizada, utilizando **Vagrant** e **Docker**.
+Ambiente completo de GLPI (gestão de chamados e ativos de TI) provisionado de forma automatizada: um comando sobe a máquina virtual, instala o Docker e orquestra GLPI + MariaDB com volumes persistentes.
 
-Com apenas um comando, você pode subir uma máquina virtual que instala o Docker e o Docker Compose, e em seguida, orquestra os containers do GLPI e do MariaDB. Isso garante um ambiente de desenvolvimento consistente e replicável para todos.
+## Por que este projeto
 
----
+Trabalho com GLPI em produção — incluindo a migração da versão 9 para a 10 sem impacto operacional em ambiente com mais de 700 ativos. Este laboratório existe para testar configuração, plugin e atualização sem tocar no ambiente real, e para qualquer pessoa reproduzir o mesmo ambiente em minutos.
 
-## 🚀 Tecnologias Utilizadas
+## Arquitetura
 
-* **Vagrant:** Para provisionar e gerenciar a máquina virtual.
-* **Docker:** Para isolar e empacotar o GLPI e o banco de dados em containers.
-* **Docker Compose:** Para orquestrar a execução de múltiplos containers (GLPI + MariaDB).
-* **Ubuntu 22.04 LTS:** O sistema operacional da nossa máquina virtual.
+```mermaid
+flowchart LR
+    U[Usuário<br/>localhost:8080] --> VM[Vagrant<br/>Ubuntu 22.04<br/>2 CPU / 4 GB]
+    VM --> G[Container GLPI<br/>diouxx/glpi :80]
+    G --> M[(Container MariaDB 10.6<br/>volume persistente)]
+    G --- V1[Volume glpi_data]
+    G --- V2[Volume glpi_plugins]
+```
 
----
+## Stack
 
-## 📋 Pré-requisitos
+- **Vagrant + VirtualBox:** máquina virtual Ubuntu 22.04 LTS
+- **Docker e Docker Compose:** GLPI e MariaDB containerizados
+- **Shell Script:** provisionamento automático (`provision.sh`)
+- **Volumes Docker:** dados, plugins e banco persistem entre recriações
 
-Certifique-se de que você tem os seguintes softwares instalados em seu computador:
+## Como rodar
 
-* [**Vagrant**](https://www.vagrantup.com/downloads)
-* [**VirtualBox**](https://www.virtualbox.org/wiki/Downloads)
+Pré-requisitos: Vagrant e VirtualBox.
 
----
+```bash
+git clone https://github.com/francisco-wellington/glpi-docker.git
+cd glpi-docker
+vagrant up
+```
 
-## ⚙️ Como Usar
+Acesse http://localhost:8080 — usuário inicial `glpi`, senha `glpi` (troque no primeiro acesso).
 
-Siga estes passos simples para ter o ambiente GLPI rodando em sua máquina:
+> Sem Vagrant? Com Docker instalado, `docker compose up -d` sobe os mesmos containers direto no host, na porta 80.
 
-1.  **Clone o Repositório:**
-    ```bash
-    git clone https://github.com/WellingtonSilva12/glpi-docker.git
-    cd glpi-docker
-    ```
+## Comandos úteis
 
-2.  **Inicie a Máquina Virtual:**
-    O Vagrant fará o download da box do Ubuntu, instalará o Docker e, em seguida, iniciará os containers do GLPI e MariaDB. Este processo pode levar alguns minutos.
-    ```bash
-    vagrant up
-    ```
+```bash
+vagrant ssh          # entra na VM
+docker ps            # containers em execução (dentro da VM)
+docker compose logs  # logs dos serviços
+vagrant destroy -f   # remove a VM e todos os recursos
+```
 
-3.  **Acesse o GLPI:**
-    Após a conclusão do processo, o GLPI estará disponível no seu navegador.
-    * Acesse: **http://localhost:8080**
+## O que aprendi
 
-4.  **Credenciais de Acesso (Iniciais):**
-    * **Usuário:** `glpi`
-    * **Senha:** `glpi`
+- Provisionamento idempotente com shell script: rodar de novo não quebra o ambiente
+- Persistência de aplicação e banco com volumes nomeados
+- Parâmetros do MariaDB que o GLPI exige (isolamento READ-COMMITTED, InnoDB por tabela)
+- Separar ambiente de teste do de produção sem custo de servidor
 
----
+## Próximos passos
 
-## 🛠️ Detalhes da Configuração
-
-### Vagrantfile
--   **Sistema Operacional:** `ubuntu/jammy64` (Ubuntu 22.04 LTS).
--   **Recursos:** 2 CPUs e 4GB de RAM (configurável no provedor `virtualbox`).
--   **Rede:** O tráfego da porta 80 do container é redirecionado para a porta **8080** do seu host.
--   **Provisionamento:** O script `provision.sh` é executado automaticamente.
-
-### 📜 provision.sh
-Este script shell é responsável por:
-1.  Atualizar o sistema operacional.
-2.  Instalar o Docker e o Docker Compose.
-3.  Configurar o usuário `vagrant` para usar o Docker sem `sudo`.
-4.  Copiar os arquivos de configuração do Docker Compose e iniciar os containers.
-
-### 🐋 docker-compose.yml
-Define os dois serviços necessários para o GLPI:
--   **`glpi`**: Container com a aplicação web, usando a imagem `diouxx/glpi`.
--   **`mariadb`**: Container com o banco de dados MariaDB, usando a imagem `mariadb:10.6`.
--   **Persistência de Dados**: Os volumes `glpi_data`, `glpi_plugins` e `mariadb_data` garantem que seus dados e configurações não sejam perdidos ao recriar os containers.
+- Backup automatizado do banco e dos volumes
+- Atualização assistida de versão do GLPI neste ambiente antes de aplicar em produção
+- Plugin de inventário automático testado em laboratório
 
 ---
 
-## 💠 Comandos Úteis
-
-* **Acessar a VM:**
-    ```bash
-    vagrant ssh
-    ```
-* **Destruir a VM e todos os recursos:**
-    ```bash
-    vagrant destroy -f
-    ```
-* **Ver os containers em execução dentro da VM:**
-    ```bash
-    # Primeiro acesse a VM com 'vagrant ssh'
-    docker ps
-    ```
-* **Ver os logs dos serviços Docker:**
-    ```bash
-    # Primeiro acesse a VM com 'vagrant ssh'
-    docker compose logs
-    ```
+Projeto de laboratório de [Francisco Wellington](https://github.com/francisco-wellington) — infraestrutura que desenvolve.
